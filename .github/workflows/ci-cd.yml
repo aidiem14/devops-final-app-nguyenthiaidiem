@@ -10,6 +10,9 @@ name: CI/CD
 on:
   push:
     branches: [main]
+    paths-ignore:
+     - "screenshots/**"
+     - "submission-content/**"
   workflow_dispatch:
 
 env:
@@ -121,7 +124,7 @@ jobs:
             fi
             cd "$HOME/$DEPLOY_DIR"
             git fetch origin main
-            git reset --hard origin/main
+            git reset --hard "$APP_TAG"
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             export APP_IMAGE APP_TAG
             # TODO 6: kéo image mới của service app về, rồi khởi động lại hệ thống
@@ -129,4 +132,9 @@ jobs:
             docker compose --env-file student.env pull app
             docker compose --env-file student.env up -d --no-build --wait --wait-timeout 300
             docker logout ghcr.io
+            docker compose --env-file student.env restart nginx
+            set -a; source student.env; set +a
+            curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "http://localhost:${APP_PORT}/api/labs"
             docker compose --env-file student.env ps
+            echo "APP_VERSION:"
+            docker compose --env-file student.env exec -T app printenv APP_VERSION
